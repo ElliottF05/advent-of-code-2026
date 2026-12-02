@@ -1,0 +1,12 @@
+[package]
+name = "advent-of-code-2026"
+default-run = "advent-of-code-2026"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.105"
+clap = { version = "4.6.10", features = ["derive"] }
+dotenvy_macro = "0.15.7"
+jiff = "1.1.0"
+ureq = "3.5.2"
