@@ -5,17 +5,16 @@ use std::{
 };
 
 use anyhow::{Context, bail};
+use aoc_utils::Day;
 use clap::{Parser, Subcommand, ValueEnum};
 use jiff::{SignedDuration, Timestamp, Unit, civil};
 
 use crate::{
     config::{EMAIL, REPO_URL, SESSION, YEAR},
-    day::Day,
     days::DAYS,
 };
 
 mod config;
-mod day;
 mod days;
 
 #[derive(Parser)]
@@ -86,7 +85,7 @@ fn run_part(day: &dyn Day, d: usize, part: Part, input: &[u8]) -> Duration {
         Part::Two => day.solve_part2(input),
     };
     let duration = start.elapsed();
-    println!("day {} part {}: {} ({:?})", d, part as usize, result, duration);
+    println!("day {} part {}: {} ({:.2?})", d, part as usize, result, duration);
     duration
 }
 
@@ -108,7 +107,7 @@ fn main() -> anyhow::Result<()> {
                     total_duration += run_part(*day, d, part, &input);
                 }
             }
-            println!("total: {:?}", total_duration);
+            println!("total: {:.2?}", total_duration);
         },
         Commands::Part { day: d, part, test } => {
             let day = d

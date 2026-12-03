@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use itertools::Itertools;
 
-use crate::day::Day;
+use aoc_utils::Day;
 
 pub struct Day1;
 

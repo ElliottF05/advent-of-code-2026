@@ -1,4 +1,4 @@
-use crate::day::Day;
+use aoc_utils::Day;
 
 pub struct Day12;
 

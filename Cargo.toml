@@ -11,3 +11,6 @@ dotenvy_macro = "0.15.7"
 itertools = "0.15.0"
 jiff = "1.1.0"
 ureq = "3.5.2"
+
+[lib]
+name = "aoc_utils"

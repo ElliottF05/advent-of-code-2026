@@ -1,4 +1,4 @@
-use crate::day::Day;
+use aoc_utils::Day;
 
 mod day1;
 mod day2;

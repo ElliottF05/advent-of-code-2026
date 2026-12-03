@@ -29,7 +29,7 @@ fn main() -> anyhow::Result<()> {
     for day in 1..=args.num_days {
         let path = root.join(format!("src/days/day{day}.rs"));
         let day_rs = format!(
-            r#"use crate::day::Day;
+            r#"use aoc_utils::Day;
 
 pub struct Day{day};
 
@@ -61,7 +61,7 @@ impl Day for Day{day} {{
 
     // create `days/mod.rs`
     let mut mod_rs = String::new();
-    writeln!(mod_rs, "use crate::day::Day;")?;
+    writeln!(mod_rs, "use aoc_utils::Day;")?;
     writeln!(mod_rs)?;
     for day in 1..=args.num_days {
         writeln!(mod_rs, "mod day{day};")?;
