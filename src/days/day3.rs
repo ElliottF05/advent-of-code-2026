@@ -1,4 +1,4 @@
-use aoc_utils::{BytesHelpers, Day, Grid};
+use aoc_utils::{Day, Grid, SliceHelpers};
 use itertools::Itertools;
 
 pub struct Day3;
@@ -31,9 +31,10 @@ impl Day for Day3 {
         let grid = Grid::from_rows(input.lines()).unwrap();
         grid.iter_with_pos()
             .filter_map(|(pos, cell)| (*cell == b'#').then_some(pos))
-            .array_combinations()
-            .filter(|[a, b]| a.col < b.col)
-            .filter(|&[a, b]| {
+            .collect_vec()
+            .pairs()
+            .filter(|(a, b)| a.col < b.col)
+            .filter(|&(&a, &b)| {
                 let ab = b - a;
                 let ac = (ab.col, -ab.row).into();
                 [a + ac, b + ac].iter().all(|p| grid.get(*p) == Some(&b'#'))

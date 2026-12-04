@@ -1,7 +1,7 @@
 pub mod day;
 pub mod grid;
-pub mod bytes_helpers;
+pub mod slice_helpers;
 
 pub use day::Day;
 pub use grid::Grid;
-pub use bytes_helpers::BytesHelpers;
+pub use slice_helpers::SliceHelpers;
