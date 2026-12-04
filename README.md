@@ -17,3 +17,7 @@ The problem output and time taken will be printed to the console.
 
 ### Solving all days
 Run `./solve.sh all` to run all (available) days and parts. The output and time taken for each will be printed, as well as the total time.
+
+
+### Profiling
+Add `-p` flag to any run (e.g., `./solve.sh all -p` or `./solve.sh part 1 1 -p`) to profile it. This profile each part using `samply` (must be installed on your system, see [here](https://github.com/mstange/samply)) for 2 seconds.

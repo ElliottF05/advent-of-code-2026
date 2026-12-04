@@ -1,6 +1,9 @@
 use std::{
-    fs, io,
+    env, fs,
+    hint::black_box,
+    io,
     path::Path,
+    process::{self, Command},
     time::{Duration, Instant},
 };
 
@@ -17,8 +20,13 @@ use crate::{
 mod config;
 mod days;
 
+const PROFILE_DURATION: Duration = Duration::from_millis(2000);
+const UNDER_PROFILER_ENV: &str = "AOC_UNDER_PROFILER";
+
 #[derive(Parser)]
 struct Cli {
+    #[arg(short, long, global = true)]
+    profile: bool,
     #[command(subcommand)]
     command: Commands,
 }
@@ -78,20 +86,39 @@ fn time_until_unlock(day: usize, now: Timestamp) -> Option<SignedDuration> {
     })
 }
 
-fn run_part(day: &dyn Day, d: usize, part: Part, input: &[u8]) -> Duration {
-    let start = Instant::now();
-    let result = match part {
-        Part::One => day.solve_part1(input),
-        Part::Two => day.solve_part2(input),
+fn run_part(day: &dyn Day, d: usize, part: Part, input: &[u8], profile: bool) -> Duration {
+    let solve: fn(&dyn Day, &[u8]) -> String = match part {
+        Part::One => |day, input| day.solve_part1(input),
+        Part::Two => |day, input| day.solve_part2(input),
     };
-    let duration = start.elapsed();
-    println!("day {} part {}: {} ({:.2?})", d, part as usize, result, duration);
+    let mut runs = 0;
+    let start = Instant::now();
+    let result = loop {
+        runs += 1;
+        let result = black_box(solve(day, black_box(input)));
+        if !profile || start.elapsed() > PROFILE_DURATION {
+            break result;
+        }
+    };
+    let duration = start.elapsed() / runs;
+    let note = if runs > 1 { &format!(", avg of {runs} runs") } else { "" };
+    println!("day {d} part {}: {result} ({duration:.2?}{note})", part as usize);
     duration
 }
 
 fn main() -> anyhow::Result<()> {
+    let cli = Cli::parse();
+    if cli.profile && env::var_os(UNDER_PROFILER_ENV).is_none() {
+        let status = Command::new("samply")
+            .arg("record")
+            .arg(env::current_exe()?)
+            .args(env::args_os().skip(1))
+            .env(UNDER_PROFILER_ENV, "1")
+            .status()?;
+        process::exit(status.code().unwrap_or(1))
+    }
     let now = Timestamp::now();
-    match Cli::parse().command {
+    match cli.command {
         Commands::All => {
             let mut total_duration = Duration::ZERO;
             for (i, day) in DAYS.iter().enumerate() {
@@ -104,7 +131,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 let input = get_input(d)?;
                 for part in [Part::One, Part::Two] {
-                    total_duration += run_part(*day, d, part, &input);
+                    total_duration += run_part(*day, d, part, &input, cli.profile);
                 }
             }
             println!("total: {:.2?}", total_duration);
@@ -123,7 +150,7 @@ fn main() -> anyhow::Result<()> {
                 }
                 get_input(d)
             }?;
-            run_part(*day, d, part, &input);
+            run_part(*day, d, part, &input, cli.profile);
         },
     }
     Ok(())
