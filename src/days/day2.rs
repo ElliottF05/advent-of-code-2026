@@ -1,6 +1,5 @@
-use itertools::Itertools;
-
 use aoc_utils::Day;
+use itertools::Itertools;
 
 pub struct Day2;
 
@@ -16,18 +15,19 @@ impl Day for Day2 {
     }
 
     fn solve_part2(&self, input: &[u8]) -> String {
+        // use a for loop instead of an iter chain here, since we are just repeating
+        // the same process for a number of steps
         let input = input.trim_ascii();
         let mut counts = input.iter().counts();
         let mut cycle = b"rvbgyo".iter().cycle();
-        input
-            .iter()
-            .map(|_| {
-                let (i, c) = cycle.find_position(|c| *counts.get(c).unwrap_or(&0) > 0).unwrap();
-                cycle.nth(4);
-                *counts.get_mut(c).unwrap() -= 1;
-                6 - i
-            })
-            .sum::<usize>()
-            .to_string()
+        let mut res = 0;
+        for _ in 0..input.len() {
+            let (i, c) =
+                cycle.find_position(|c| counts.get(c).is_some_and(|cnt| *cnt > 0)).unwrap();
+            cycle.nth(4);
+            *counts.get_mut(c).unwrap() -= 1;
+            res += 6 - i;
+        }
+        res.to_string()
     }
 }
