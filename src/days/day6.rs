@@ -1,17 +1,99 @@
-use aoc_utils::Day;
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use aoc_utils::{Day, SliceHelpers, grid::Pos};
+use itertools::Itertools;
+use nalgebra::{Matrix3, Vector3};
 
 pub struct Day6;
 
 impl Day for Day6 {
     fn solve_part1(&self, input: &[u8]) -> String {
-        // write your code for part 1 here!
-        let _ = input;
-        "unimplemented".to_string()
+        let mut adj = HashMap::new();
+        for line in input.lines() {
+            let mut nums = line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<u32>().unwrap());
+            let u = nums.next().unwrap();
+            for v in nums {
+                adj.entry(u).or_insert(vec![]).push(v);
+                adj.entry(v).or_insert(vec![]).push(u);
+            }
+        }
+        let mut queue: VecDeque<_> =
+            adj.iter().filter_map(|(u, adj)| (adj.len() == 2).then_some(u)).collect();
+        let mut seen: HashSet<_> = HashSet::from_iter(queue.iter().copied());
+        loop {
+            if queue.len() == 1 {
+                break queue.pop_front().unwrap().to_string();
+            }
+            for _ in 0..queue.len() {
+                let u = queue.pop_front().unwrap();
+                for v in &adj[u] {
+                    if !seen.contains(v) {
+                        queue.push_back(v);
+                        seen.insert(v);
+                    }
+                }
+            }
+        }
     }
 
     fn solve_part2(&self, input: &[u8]) -> String {
-        // write your code for part 2 here!
-        let _ = input;
-        "unimplemented".to_string()
+        let mut adj = HashMap::new();
+        for line in input.lines() {
+            let mut nums = line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>().unwrap());
+            let u = nums.next().unwrap();
+            for v in nums {
+                adj.entry(u).or_insert(vec![]).push(v);
+                adj.entry(v).or_insert(vec![]).push(u);
+            }
+        }
+        let side_len = adj.len().isqrt();
+        let degree: HashMap<_, _> = adj.iter().map(|(u, vs)| (*u, vs.len())).collect();
+        for vs in adj.values_mut() {
+            vs.sort_unstable_by_key(|v| degree[v]);
+        }
+        let seed_corner = adj.iter().find_map(|(u, vs)| (vs.len() == 2).then_some(u)).unwrap();
+        let mut pos = HashMap::from([(seed_corner, (0, 0).into())]);
+        let mut queue = vec![seed_corner];
+        let mut seen = HashSet::from([seed_corner]);
+        let mut start_pos: Pos = (0, 1).into();
+        while !queue.is_empty() {
+            let mut new_queue = vec![];
+            let mut i = 0;
+            for v in queue.iter().flat_map(|u| adj[u].iter()) {
+                if seen.insert(v) {
+                    pos.insert(v, start_pos + (i, -i).into());
+                    new_queue.push(v);
+                    i += 1;
+                }
+            }
+            if start_pos.col == side_len as i32 - 1 {
+                start_pos.row += 1;
+            } else {
+                start_pos.col += 1;
+            }
+            queue = new_queue;
+        }
+        // Let A be the transformation matrix from the current points X to the given points Y.
+        // Then, AX = Y.
+        // For the answer point, we want to convert from its current point x to the given point y.
+        // This is Ax=y. To find A, we know that A = Y X^{-1}
+        let p_in = Matrix3::from_vec(
+            [1, 2, 3]
+                .iter()
+                .flat_map(|id| {
+                    let p = pos[id];
+                    vec![p.row, p.col, 1]
+                })
+                .collect_vec(),
+        )
+        .map(|x| x as f64);
+        // let p_out = Matrix3::new(11, 10, 12, 20, 22, 20, 1, 1, 1).map(|x| x as f64); // TESTING
+        let p_out = Matrix3::new(47, 29, 56, 30, 59, 35, 1, 1, 1).map(|x| x as f64);
+        let a = p_out * p_in.try_inverse().unwrap();
+        // let id = 7; // TESTING
+        let id = 2026;
+        let x_in = Vector3::new(pos[&id].row, pos[&id].col, 1).map(|x| x as f64);
+        let x_out = (a * x_in).map(|x| x.round());
+        format!("{},{}", x_out.x, x_out.y)
     }
 }

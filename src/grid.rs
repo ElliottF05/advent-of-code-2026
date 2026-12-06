@@ -1,4 +1,5 @@
 use std::{
+    fmt::Debug,
     ops::{Add, Index, IndexMut, Sub},
     slice,
 };
@@ -13,6 +14,13 @@ pub struct Grid<T> {
 }
 
 impl<T> Grid<T> {
+    pub fn filled(num_rows: usize, num_cols: usize, value: T) -> Self
+    where
+        T: Clone,
+    {
+        Self { data: vec![value; num_rows * num_cols], num_rows, num_cols }
+    }
+
     pub fn from_rows<I, R>(rows: I) -> anyhow::Result<Self>
     where
         I: IntoIterator<Item = R>,
@@ -74,10 +82,15 @@ impl<T> Grid<T> {
     }
 }
 
-impl<T> Index<Pos> for Grid<T> {
+impl<I, T> Index<I> for Grid<T>
+where
+    I: Into<Pos>,
+{
     type Output = T;
 
-    fn index(&self, pos: Pos) -> &Self::Output {
+    #[track_caller]
+    fn index(&self, pos: I) -> &Self::Output {
+        let pos = pos.into();
         self.get(pos).unwrap_or_else(|| {
             panic!(
                 "position {pos:?} is out of bounds for grid of size {}x{}",
@@ -87,8 +100,13 @@ impl<T> Index<Pos> for Grid<T> {
     }
 }
 
-impl<T> IndexMut<Pos> for Grid<T> {
-    fn index_mut(&mut self, pos: Pos) -> &mut Self::Output {
+impl<I, T> IndexMut<I> for Grid<T>
+where
+    I: Into<Pos>,
+{
+    #[track_caller]
+    fn index_mut(&mut self, pos: I) -> &mut Self::Output {
+        let pos = pos.into();
         let (rows, cols) = (self.num_rows, self.num_cols);
         self.get_mut(pos).unwrap_or_else(|| {
             panic!("position {pos:?} is out of bounds for grid of size {rows}x{cols}",)

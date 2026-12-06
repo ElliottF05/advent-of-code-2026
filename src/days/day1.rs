@@ -2,7 +2,7 @@ use std::cmp::Reverse;
 
 use itertools::Itertools;
 
-use aoc_utils::Day;
+use aoc_utils::{Day, SliceHelpers};
 
 pub struct Day1;
 
@@ -11,7 +11,7 @@ impl Day for Day1 {
         input
             .trim_ascii()
             .split(|c| *c == b'\n')
-            .map(|x| str::from_utf8(x).unwrap().parse::<u64>().unwrap())
+            .map(|x| x.parse::<u64>().unwrap())
             .counts()
             .into_iter()
             .sorted_by_key(|(_k, v)| Reverse(*v))
@@ -25,7 +25,7 @@ impl Day for Day1 {
         input
             .trim_ascii()
             .split(|c| *c == b'\n')
-            .map(|x| str::from_utf8(x).unwrap().parse::<u64>().unwrap())
+            .map(|x| x.parse::<u64>().unwrap())
             .counts()
             .into_iter()
             .sorted_by_key(|(_k, v)| *v)
