@@ -8,18 +8,26 @@ pub struct Day6;
 
 impl Day for Day6 {
     fn solve_part1(&self, input: &[u8]) -> String {
-        let mut adj = HashMap::new();
-        for line in input.lines() {
-            let mut nums = line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<u32>().unwrap());
-            let u = nums.next().unwrap();
-            for v in nums {
-                adj.entry(u).or_insert(vec![]).push(v);
-                adj.entry(v).or_insert(vec![]).push(u);
-            }
+        let edges = input
+            .lines()
+            .flat_map(|line| {
+                let mut nums =
+                    line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>().unwrap());
+                let u = nums.next().unwrap();
+                nums.flat_map(move |v| [[u, v]])
+            })
+            .collect_vec();
+        let mut adj = vec![vec![]; edges.iter().flatten().max().unwrap() + 1];
+        for [u, v] in edges {
+            adj[u].push(v);
+            adj[v].push(u);
         }
         let mut queue: VecDeque<_> =
-            adj.iter().filter_map(|(u, adj)| (adj.len() == 2).then_some(u)).collect();
-        let mut seen: HashSet<_> = HashSet::from_iter(queue.iter().copied());
+            adj.iter().enumerate().filter_map(|(i, vs)| (vs.len() == 2).then_some(i)).collect();
+        let mut seen = vec![false; adj.len()];
+        for u in &queue {
+            seen[*u] = true;
+        }
         loop {
             if queue.len() == 1 {
                 break queue.pop_front().unwrap().to_string();
@@ -27,9 +35,9 @@ impl Day for Day6 {
             for _ in 0..queue.len() {
                 let u = queue.pop_front().unwrap();
                 for v in &adj[u] {
-                    if !seen.contains(v) {
-                        queue.push_back(v);
-                        seen.insert(v);
+                    if !seen[*v] {
+                        queue.push_back(*v);
+                        seen[*v] = true;
                     }
                 }
             }
