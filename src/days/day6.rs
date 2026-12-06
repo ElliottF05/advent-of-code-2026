@@ -4,6 +4,11 @@ use aoc_utils::{Day, SliceHelpers, grid::Pos};
 use itertools::Itertools;
 use nalgebra::{Matrix3, Vector3};
 
+// this could be cleaned up:
+// - remove nalgebra dependency, try all 8 possible (rotation, flip) pairs
+// - extract out functions for parsing, building adj map, filling grid
+// - use two BFS's to build the grid, compute positions from distances to corners
+
 pub struct Day6;
 
 impl Day for Day6 {
