@@ -73,11 +73,6 @@ impl Day for Day6 {
             let mut new_queue = vec![];
             let mut i = 0;
             for v in queue.iter().flat_map(|u| adj[*u].iter()) {
-                // if seen.insert(v) {
-                //     pos.insert(v, start_pos + (i, -i).into());
-                //     new_queue.push(v);
-                //     i += 1;
-                // }
                 if pos[*v].is_none() {
                     pos[*v] = Some(start_pos + (i, -i).into());
                     new_queue.push(*v);
@@ -91,10 +86,6 @@ impl Day for Day6 {
             }
             queue = new_queue;
         }
-        // Let A be the transformation matrix from the current points X to the given points Y.
-        // Then, AX = Y.
-        // For the answer point, we want to convert from its current point x to the given point y.
-        // This is Ax=y. To find A, we know that A = Y X^{-1}
         let p_in = Matrix3::from_vec(
             [1, 2, 3]
                 .into_iter()
