@@ -1,6 +1,6 @@
 use std::{
-    fmt::Debug,
-    ops::{Add, Index, IndexMut, Sub},
+    fmt::{Debug, Display},
+    ops::{Add, Div, Index, IndexMut, Mul, Neg, Sub},
     slice,
 };
 
@@ -114,10 +114,28 @@ where
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Pos {
     pub row: i32,
     pub col: i32,
+}
+
+impl Pos {
+    pub const DIRS: [Self; 4] = [Self::LEFT, Self::RIGHT, Self::UP, Self::DOWN];
+    pub const DOWN: Self = Self::new(1, 0);
+    pub const LEFT: Self = Self::new(0, -1);
+    pub const RIGHT: Self = Self::new(0, 1);
+    pub const UP: Self = Self::new(-1, 0);
+
+    pub const fn new(row: i32, col: i32) -> Self {
+        Self { row, col }
+    }
+}
+
+impl Display for Pos {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{},{}", self.row, self.col)
+    }
 }
 
 impl From<(usize, usize)> for Pos {
@@ -151,5 +169,37 @@ impl Sub for Pos {
 
     fn sub(self, rhs: Self) -> Self::Output {
         (self.row - rhs.row, self.col - rhs.col).into()
+    }
+}
+
+impl Neg for Pos {
+    type Output = Self;
+
+    fn neg(self) -> Self::Output {
+        (-self.row, -self.col).into()
+    }
+}
+
+impl Mul<i32> for Pos {
+    type Output = Self;
+
+    fn mul(self, rhs: i32) -> Self::Output {
+        (self.row * rhs, self.col * rhs).into()
+    }
+}
+
+impl Mul<Pos> for i32 {
+    type Output = Pos;
+
+    fn mul(self, rhs: Pos) -> Self::Output {
+        rhs * self
+    }
+}
+
+impl Div<i32> for Pos {
+    type Output = Pos;
+
+    fn div(self, rhs: i32) -> Self::Output {
+        (self.row / rhs, self.col / rhs).into()
     }
 }

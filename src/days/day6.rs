@@ -17,7 +17,7 @@ impl Day for Day6 {
             .lines()
             .flat_map(|line| {
                 let mut nums =
-                    line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>().unwrap());
+                    line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>());
                 let u = nums.next().unwrap();
                 nums.flat_map(move |v| [[u, v]])
             })
@@ -54,7 +54,7 @@ impl Day for Day6 {
             .lines()
             .flat_map(|line| {
                 let mut nums =
-                    line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>().unwrap());
+                    line.split(|c| !c.is_ascii_digit()).map(|s| s.parse::<usize>());
                 let u = nums.next().unwrap();
                 nums.flat_map(move |v| [[u, v]])
             })

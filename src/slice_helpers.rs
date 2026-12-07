@@ -12,12 +12,21 @@ pub trait SliceHelpers<T> {
             .map(|line| line.strip_suffix(b"\n").unwrap_or(line))
     }
 
-    fn parse<N: FromStr + Send + Sync>(&self) -> Result<N, anyhow::Error>
+    fn try_parse<N: FromStr + Send + Sync>(&self) -> Result<N, anyhow::Error>
     where
         Self: AsRef<[u8]>,
         N::Err: Error + Send + Sync + 'static,
     {
         str::from_utf8(self.as_ref())?.parse().context("failed to parse bytes")
+    }
+
+    #[track_caller]
+    fn parse<N: FromStr + Send + Sync>(&self) -> N
+    where
+        Self: AsRef<[u8]>,
+        N::Err: Error + Send + Sync + 'static,
+    {
+        Self::try_parse(self).unwrap()
     }
 
     fn pairs<'a>(&'a self) -> impl Iterator<Item = (&'a T, &'a T)>
