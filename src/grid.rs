@@ -48,6 +48,14 @@ impl<T> Grid<T> {
         Ok(Self { data, num_rows, num_cols: num_cols.unwrap_or(0) })
     }
 
+    pub fn num_rows(&self) -> usize {
+        self.num_rows
+    }
+
+    pub fn num_cols(&self) -> usize {
+        self.num_cols
+    }
+
     pub fn max_dim(&self) -> usize {
         self.num_rows.max(self.num_cols)
     }
@@ -80,6 +88,20 @@ impl<T> Grid<T> {
             .enumerate()
             .map(|(i, x)| ((i / self.num_cols, i % self.num_cols).into(), x))
     }
+
+    pub fn positions(&self) -> impl Iterator<Item = Pos> + use<T> {
+        let (num_rows, num_cols) = (self.num_rows, self.num_cols);
+        (0..num_rows).flat_map(move |r| (0..num_cols).map(move |c| (r, c).into()))
+    }
+
+    pub fn neighbor_positions(&self, pos: Pos) -> impl Iterator<Item = Pos> + use<T> {
+        let (num_rows, num_cols) = (self.num_rows, self.num_cols);
+        Pos::DIRS.into_iter().filter_map(move |dir| {
+            let p = pos + dir;
+            (p.row >= 0 && p.col >= 0 && p.row < num_rows as i32 && p.col < num_cols as i32)
+                .then_some(p)
+        })
+    }
 }
 
 impl<I, T> Index<I> for Grid<T>
@@ -91,12 +113,13 @@ where
     #[track_caller]
     fn index(&self, pos: I) -> &Self::Output {
         let pos = pos.into();
-        self.get(pos).unwrap_or_else(|| {
+        let Some(cell) = self.get(pos) else {
             panic!(
                 "position {pos:?} is out of bounds for grid of size {}x{}",
                 self.num_rows, self.num_cols
             )
-        })
+        };
+        cell
     }
 }
 
@@ -108,9 +131,10 @@ where
     fn index_mut(&mut self, pos: I) -> &mut Self::Output {
         let pos = pos.into();
         let (rows, cols) = (self.num_rows, self.num_cols);
-        self.get_mut(pos).unwrap_or_else(|| {
+        let Some(cell) = self.get_mut(pos) else {
             panic!("position {pos:?} is out of bounds for grid of size {rows}x{cols}",)
-        })
+        };
+        cell
     }
 }
 
