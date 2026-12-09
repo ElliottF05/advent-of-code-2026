@@ -1,6 +1,12 @@
 # advent-of-code-2026
 My solutions to Advent of Code 2026!
 
+## To-do
+Order from most important to least important:
+- Optimize day 7. Right now, it takes 8s per part. Maybe write a custom sparse matrix reducer?
+- Clean up day 6, extract out functions, remove nalgebra dependency, etc
+- Rework repo to add a setup phase shared between both parts.
+
 ## Navigating this repo
 
 ### Setup
