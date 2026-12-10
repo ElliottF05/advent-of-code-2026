@@ -1,6 +1,6 @@
 #![allow(clippy::just_underscores_and_digits)]
 
-use std::collections::HashSet;
+use std::{cell::RefMut, collections::{HashMap, HashSet}};
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
@@ -131,76 +131,51 @@ impl Day for Day9 {
     }
 
     fn solve_part2(&self, input: &[u8]) -> String {
-        let mut grid = parse_input(input);
-        let mut candidates = Grid::filled(grid.num_rows(), grid.num_cols(), vec![]);
-        let mut buckets = vec![HashSet::new(); Trace::ALL.len() + 1];
-        for pos in grid.positions() {
-            let traces = find_candidate_traces(pos, &grid);
-            buckets[traces.len()].insert(pos);
-            candidates[pos] = traces;
-        }
-        fn backtrack(
-            grid: &mut Grid<Cell>,
-            candidates: &mut Grid<Vec<Trace>>,
-            buckets: &mut Vec<HashSet<Pos>>,
-            remaining: usize,
-        ) -> bool {
-            let best_candidate = buckets[1..].iter().find_map(|b| b.iter().next().cloned());
-            if let Some(pos) = best_candidate {
-                let traces = candidates[pos].clone();
-                traces.clone().iter().any(|trace| {
-                    grid[pos] = Cell::Trace(*trace);
-                    buckets[candidates[pos].len()].remove(&pos);
-                    candidates[pos].clear();
-                    buckets[candidates[pos].len()].insert(pos);
-                    for neighbor_pos in grid.neighbor_positions(pos) {
-                        buckets[candidates[neighbor_pos].len()].remove(&neighbor_pos);
-                        candidates[neighbor_pos] = find_candidate_traces(neighbor_pos, grid);
-                        buckets[candidates[neighbor_pos].len()].insert(neighbor_pos);
-                    }
-                    if backtrack(grid, candidates, buckets, remaining - 1) {
-                        true
-                    } else {
-                        grid[pos] = Cell::Damaged;
-                        buckets[candidates[pos].len()].remove(&pos);
-                        candidates[pos] = find_candidate_traces(pos, grid);
-                        buckets[candidates[pos].len()].insert(pos);
-                        for neighbor_pos in grid.neighbor_positions(pos) {
-                            buckets[candidates[neighbor_pos].len()].remove(&neighbor_pos);
-                            candidates[neighbor_pos] = find_candidate_traces(neighbor_pos, grid);
-                            buckets[candidates[neighbor_pos].len()].insert(neighbor_pos);
-                        }
-                        false
-                    }
-                })
-            } else if remaining != 0 {
-                false
-            } else {
-                let mut visited = 1;
-                let mut prev: Pos = (0, 0).into();
-                let mut curr = (0, 1).into();
-                while curr != (0, 0).into() {
-                    visited += 1;
-                    if let Cell::Trace(trace) = grid[curr] {
-                        let dir = trace.dirs().into_iter().find(|&dir| dir != prev - curr).unwrap();
-                        (prev, curr) = (curr, curr + dir);
-                    } else {
-                        unreachable!()
-                    }
+        let input_grid = Grid::from_rows(input.lines()).unwrap();
+        let mut adj = Grid::filled(input_grid.num_rows(), input_grid.num_cols(), HashSet::from(Pos::DIRS));
+        for (pos, &c) in input_grid.iter_with_pos() {
+            let prohibited_dirs = match c {
+                b'.' => &[],
+                b'#' => Pos::DIRS.as_slice(),
+                b'|' => &[Pos::LEFT, Pos::RIGHT],
+                b'-' => &[Pos::UP, Pos::DOWN],
+                b'F' => &[Pos::LEFT, Pos::UP],
+                b'7' => &[Pos::UP, Pos::RIGHT],
+                b'L' => &[Pos::LEFT, Pos::DOWN],
+                b'J' => &[Pos::DOWN, Pos::RIGHT],
+                _ => unreachable!()
+            };
+            for &dir in prohibited_dirs {
+                adj[pos].remove(&dir);
+                if let Some(neighbor) = adj.get_mut(pos + dir) {
+                    neighbor.remove(&-dir);
                 }
-                visited == grid.iter().filter(|&&cell| cell != Cell::Obstruction).count()
+            }
+            for dir in Pos::DIRS {
+                if !adj.in_bounds(pos + dir) {
+                    adj[pos].remove(&dir);
+                }
             }
         }
-        let remaining = grid.iter().filter(|&&cell| cell == Cell::Damaged).count();
-        assert!(backtrack(&mut grid, &mut candidates, &mut buckets, remaining));
-        grid.iter_with_pos()
-            .map(|(pos, cell)| match cell {
-                Cell::Trace(trace) => {
-                    (1 + pos.row as u64 + 1000 * pos.col as u64) * trace.base_print_time()
-                },
-                _ => 0,
-            })
-            .sum::<u64>()
-            .to_string()
+        fn backtrack(adj: &Grid<HashSet<Pos>>, seen: &mut HashSet<Pos>, curr: Pos, remaining: usize) -> bool {
+            dbg!(remaining);
+            if seen.contains(&curr) {
+                return false;
+            }
+            seen.insert(curr);
+            if remaining == 1 {
+                return true;
+            }
+            for &dir in &adj[curr] {
+                if backtrack(adj, seen, curr + dir, remaining - 1) {
+                    return true;
+                }
+            }
+            seen.remove(&curr);
+            false
+        }
+        let remaining = input_grid.iter().filter(|&&c| c != b'#').count();
+        assert!(backtrack(&adj, &mut HashSet::new(), Pos::new(0, 0), remaining));
+        "unimplemented".to_string()
     }
 }
