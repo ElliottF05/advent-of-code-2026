@@ -1,6 +1,6 @@
 #![allow(clippy::just_underscores_and_digits)]
 
-use std::{cell::RefMut, collections::{HashMap, HashSet}};
+use std::collections::{HashMap, HashSet};
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
@@ -131,8 +131,10 @@ impl Day for Day9 {
     }
 
     fn solve_part2(&self, input: &[u8]) -> String {
+        // TODO: IDEA: only add the creates-a-smaller-cycle check
         let input_grid = Grid::from_rows(input.lines()).unwrap();
-        let mut adj = Grid::filled(input_grid.num_rows(), input_grid.num_cols(), HashSet::from(Pos::DIRS));
+        let mut candidates =
+            Grid::filled(input_grid.num_rows(), input_grid.num_cols(), HashSet::from(Pos::DIRS));
         for (pos, &c) in input_grid.iter_with_pos() {
             let prohibited_dirs = match c {
                 b'.' => &[],
@@ -143,39 +145,84 @@ impl Day for Day9 {
                 b'7' => &[Pos::UP, Pos::RIGHT],
                 b'L' => &[Pos::LEFT, Pos::DOWN],
                 b'J' => &[Pos::DOWN, Pos::RIGHT],
-                _ => unreachable!()
+                _ => unreachable!(),
             };
             for &dir in prohibited_dirs {
-                adj[pos].remove(&dir);
-                if let Some(neighbor) = adj.get_mut(pos + dir) {
+                candidates[pos].remove(&dir);
+                if let Some(neighbor) = candidates.get_mut(pos + dir) {
                     neighbor.remove(&-dir);
                 }
             }
             for dir in Pos::DIRS {
-                if !adj.in_bounds(pos + dir) {
-                    adj[pos].remove(&dir);
+                if !candidates.in_bounds(pos + dir) {
+                    candidates[pos].remove(&dir);
                 }
             }
         }
-        fn backtrack(adj: &Grid<HashSet<Pos>>, seen: &mut HashSet<Pos>, curr: Pos, remaining: usize) -> bool {
-            dbg!(remaining);
-            if seen.contains(&curr) {
-                return false;
-            }
-            seen.insert(curr);
-            if remaining == 1 {
-                return true;
-            }
-            for &dir in &adj[curr] {
-                if backtrack(adj, seen, curr + dir, remaining - 1) {
-                    return true;
+        for pos in candidates.positions() {
+            candidates[pos] = candidates[pos].iter().map(|&dir| pos + dir).collect();
+        }
+        let total = candidates.iter().filter(|nxts| !nxts.is_empty()).count();
+        let mut selected =
+            Grid::filled(candidates.num_rows(), candidates.num_cols(), HashSet::new());
+        let mut pos_to_group = Grid::filled(candidates.num_rows(), candidates.num_cols(), 0);
+        let mut group_to_pos = HashMap::new();
+        let mut group_size = HashMap::new();
+        for (i, pos) in pos_to_group.positions().enumerate() {
+            pos_to_group[pos] = i;
+            group_to_pos.insert(i, vec![pos]);
+            group_size.insert(i, 1);
+        }
+        let mut fixed = false;
+        while !fixed {
+            fixed = true;
+            for pos in candidates.positions() {
+                if selected[pos].len() != 2 && selected[pos].len() + candidates[pos].len() == 2 {
+                    for nxt in candidates[pos].clone() {
+                        dbg!(pos, nxt);
+                        fixed = false;
+                        selected[pos].insert(nxt);
+                        selected[nxt].insert(pos);
+                        candidates[pos].remove(&nxt);
+                        candidates[nxt].remove(&pos);
+
+                        let curr_group = pos_to_group[pos];
+                        let other_group = pos_to_group[nxt];
+                        let others = group_to_pos[&other_group].clone();
+                        for other in others {
+                            pos_to_group[other] = curr_group;
+                        }
+                        group_to_pos.get_mut(&other_group).unwrap().clear();
+                        *group_size.get_mut(&curr_group).unwrap() += group_size[&other_group];
+                        *group_size.get_mut(&other_group).unwrap() = 0;
+
+                        if selected[pos].len() == 2 {
+                            for other in candidates[pos].clone() {
+                                candidates[other].remove(&pos);
+                            }
+                            candidates[pos].clear();
+                        }
+                        if selected[nxt].len() == 2 {
+                            for other in candidates[nxt].clone() {
+                                candidates[other].remove(&nxt);
+                            }
+                            candidates[nxt].clear();
+                        }
+                    }
+                } else {
+                    for nxt in candidates[pos].clone() {
+                        let curr_group = pos_to_group[pos];
+                        let nxt_group = pos_to_group[nxt];
+                        if curr_group == nxt_group && group_size[&curr_group] + group_size[&nxt_group] < total {
+                            fixed = false;
+                            candidates[pos].remove(&nxt);
+                            candidates[nxt].remove(&pos);
+                        }
+                    }
                 }
             }
-            seen.remove(&curr);
-            false
         }
-        let remaining = input_grid.iter().filter(|&&c| c != b'#').count();
-        assert!(backtrack(&adj, &mut HashSet::new(), Pos::new(0, 0), remaining));
+        assert!(group_size.values().contains(&total));
         "unimplemented".to_string()
     }
 }
