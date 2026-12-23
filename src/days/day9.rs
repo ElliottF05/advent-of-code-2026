@@ -36,6 +36,13 @@ impl Trace {
         }
     }
 
+    fn from_dirs(dirs: &[Pos]) -> Option<Self> {
+        if dirs.len() != 2 {
+            return None;
+        }
+        Some(*Self::ALL.iter().find(|trace| trace.dirs().iter().all(|d| dirs.contains(d))).unwrap())
+    }
+
     fn anti_dirs(self) -> [Pos; 2] {
         let dirs = self.dirs();
         Pos::DIRS.into_iter().filter(|dir| !dirs.contains(dir)).collect_array().unwrap()
@@ -70,29 +77,6 @@ fn parse_input(input: &[u8]) -> Grid<Cell> {
             .collect_vec()
     }))
     .unwrap()
-}
-
-fn find_candidate_traces(pos: Pos, grid: &Grid<Cell>) -> Vec<Trace> {
-    match grid[pos] {
-        Cell::Damaged => Trace::ALL
-            .iter()
-            .filter(|trace| {
-                let dirs_match = trace.dirs().iter().all(|&dir| match grid.get(pos + dir) {
-                    Some(Cell::Damaged) => true,
-                    Some(Cell::Trace(trace)) => trace.dirs().contains(&-dir),
-                    _ => false,
-                });
-                let anti_dirs_match =
-                    trace.anti_dirs().iter().all(|&anti_dir| match grid.get(pos + anti_dir) {
-                        Some(Cell::Trace(trace)) => trace.anti_dirs().contains(&-anti_dir),
-                        _ => true,
-                    });
-                dirs_match && anti_dirs_match
-            })
-            .copied()
-            .collect(),
-        _ => vec![],
-    }
 }
 
 pub struct Day9;
@@ -167,19 +151,25 @@ impl Day for Day9 {
             Grid::filled(candidates.num_rows(), candidates.num_cols(), HashSet::new());
         let mut pos_to_group = Grid::filled(candidates.num_rows(), candidates.num_cols(), 0);
         let mut group_to_pos = HashMap::new();
-        let mut group_size = HashMap::new();
         for (i, pos) in pos_to_group.positions().enumerate() {
             pos_to_group[pos] = i;
             group_to_pos.insert(i, vec![pos]);
-            group_size.insert(i, 1);
         }
         let mut fixed = false;
         while !fixed {
             fixed = true;
             for pos in candidates.positions() {
+                for nxt in candidates[pos].clone() {
+                    if pos_to_group[pos] == pos_to_group[nxt]
+                        && group_to_pos[&pos_to_group[pos]].len() != total
+                    {
+                        fixed = false;
+                        candidates[pos].remove(&nxt);
+                        candidates[nxt].remove(&pos);
+                    }
+                }
                 if selected[pos].len() != 2 && selected[pos].len() + candidates[pos].len() == 2 {
                     for nxt in candidates[pos].clone() {
-                        dbg!(pos, nxt);
                         fixed = false;
                         selected[pos].insert(nxt);
                         selected[nxt].insert(pos);
@@ -189,12 +179,11 @@ impl Day for Day9 {
                         let curr_group = pos_to_group[pos];
                         let other_group = pos_to_group[nxt];
                         let others = group_to_pos[&other_group].clone();
-                        for other in others {
-                            pos_to_group[other] = curr_group;
+                        for other in &others {
+                            pos_to_group[*other] = curr_group;
                         }
+                        group_to_pos.get_mut(&curr_group).unwrap().extend_from_slice(&others);
                         group_to_pos.get_mut(&other_group).unwrap().clear();
-                        *group_size.get_mut(&curr_group).unwrap() += group_size[&other_group];
-                        *group_size.get_mut(&other_group).unwrap() = 0;
 
                         if selected[pos].len() == 2 {
                             for other in candidates[pos].clone() {
@@ -209,20 +198,31 @@ impl Day for Day9 {
                             candidates[nxt].clear();
                         }
                     }
-                } else {
-                    for nxt in candidates[pos].clone() {
-                        let curr_group = pos_to_group[pos];
-                        let nxt_group = pos_to_group[nxt];
-                        if curr_group == nxt_group && group_size[&curr_group] + group_size[&nxt_group] < total {
-                            fixed = false;
-                            candidates[pos].remove(&nxt);
-                            candidates[nxt].remove(&pos);
-                        }
-                    }
                 }
             }
         }
-        assert!(group_size.values().contains(&total));
-        "unimplemented".to_string()
+        // println!("{:?}", group_size);
+        // assert!(group_size.values().contains(&total));
+        // dbg!(&selected[(1, 1)], &candidates[(1, 1)]);
+        // dbg!(&selected[(1, 2)], &candidates[(1, 2)]);
+        // dbg!(pos_to_group[(1, 1)], pos_to_group[(1, 2)]);
+        let mut final_grid = Grid::filled(selected.num_rows(), selected.num_cols(), None);
+        for p in final_grid.positions() {
+            final_grid[p] =
+                Trace::from_dirs(&selected[p].iter().map(|&other| other - p).collect_vec());
+        }
+        // for row in final_grid.rows() {
+        //     println!("{:?}", row);
+        // }
+
+        final_grid.iter_with_pos()
+            .map(|(pos, cell)| match cell {
+                Some(trace) => {
+                    (1 + pos.row as u64 + 1000 * pos.col as u64) * trace.base_print_time()
+                },
+                None => 0,
+            })
+            .sum::<u64>()
+            .to_string()
     }
 }

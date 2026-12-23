@@ -94,6 +94,10 @@ impl<T> Grid<T> {
         (0..num_rows).flat_map(move |r| (0..num_cols).map(move |c| (r, c).into()))
     }
 
+    pub fn rows(&self) -> impl Iterator<Item = &[T]> {
+        self.data.chunks(self.num_cols)
+    }
+
     pub fn neighbor_positions(&self, pos: Pos) -> impl Iterator<Item = Pos> + use<T> {
         let (num_rows, num_cols) = (self.num_rows, self.num_cols);
         Pos::DIRS.into_iter().filter_map(move |dir| {
