@@ -3,7 +3,6 @@ My solutions to Advent of Code 2026!
 
 ## To-do
 Order from most important to least important:
-- Solve day 9 part 2!! Find a hamiltonian path, starting with most constrained vertices first, and pruning asap
 - Optimize day 7. Right now, it takes 8s per part. Maybe write a custom sparse matrix reducer?
 - Optimize day 10 part 2. Right now it takes around 272ms. Use u64 key instead of `Vec<Pos>`. Maybe use buckets instead of heap.
 - Optimize and clean up day 11 part 2.
