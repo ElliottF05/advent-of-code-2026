@@ -3,7 +3,7 @@ My solutions to Advent of Code 2026!
 
 ## To-do
 Order from most important to least important:
-- Optimize day 7. Right now, it takes 8s per part. Maybe write a custom sparse matrix reducer?
+- Optimize day 12 part 1. Right now it takes around 269ms.
 - Optimize day 10 part 2. Right now it takes around 272ms. Use u64 key instead of `Vec<Pos>`. Maybe use buckets instead of heap.
 - Optimize and clean up day 11 part 2.
 - Clean up day 6, extract out functions, remove nalgebra dependency, etc
