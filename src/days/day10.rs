@@ -1,7 +1,8 @@
 use std::{
     cmp::Reverse,
-    collections::{BinaryHeap, HashMap, VecDeque},
+    collections::{BinaryHeap, VecDeque},
 };
+use rustc_hash::FxHashMap;
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
@@ -50,12 +51,44 @@ impl Day for Day10 {
 
     fn solve_part2(&self, input: &[u8]) -> String {
         fn a_star(grid: &Grid<u8>) -> usize {
-            let start = grid.positions().filter(|&pos| grid[pos] == b'@').collect_vec();
-            let goal = grid.positions().filter(|&pos| grid[pos] == b'S').collect_vec();
+            let num_subgrids = grid.iter().filter(|&&c| c == b'@').count();
+            let subgrid_side_len = grid.num_cols() / num_subgrids;
+            let shift = 64 / num_subgrids as u64;
+            let mut pos_to_idx = Grid::filled(grid.num_rows(), grid.num_cols(), u64::MAX);
+            let mut idx_to_pos =
+                vec![
+                    vec![Pos::new(-1, -1); (grid.num_cols() * grid.num_rows()) / num_subgrids];
+                    num_subgrids
+                ];
+            let mut counts = vec![0; num_subgrids];
+            for (pos, &c) in grid.iter_with_pos() {
+                if c == b'#' {
+                    continue;
+                }
+                let subgrid = pos.col as usize / subgrid_side_len;
+                let idx = counts[subgrid];
+                pos_to_idx[pos] = idx;
+                idx_to_pos[subgrid][idx as usize] = pos;
+                counts[subgrid] += 1;
+            }
+            let positions_to_bytes = |positions: &mut dyn Iterator<Item = Pos>| {
+                positions.enumerate().fold(0u64, |acc, (subgrid, pos)| {
+                    acc | (pos_to_idx[pos] << (subgrid as u64 * shift))
+                })
+            };
+            let table = &idx_to_pos;
+            let bytes_to_positions = |bytes: u64| {
+                (0..num_subgrids).map(move |subgrid| {
+                    table[subgrid]
+                        [((bytes >> (subgrid as u64 * shift)) & ((1 << shift) - 1)) as usize]
+                })
+            };
+            let start = positions_to_bytes(&mut grid.positions().filter(|&pos| grid[pos] == b'@'));
+            let goal = positions_to_bytes(&mut grid.positions().filter(|&pos| grid[pos] == b'S'));
             let local_dist = compute_local_dist(grid);
-            let h = |curr: &Vec<Pos>| curr.iter().map(|&p| local_dist[p]).max().unwrap();
-            let mut g = HashMap::from([(start.clone(), 0)]);
-            let mut f = HashMap::from([(start.clone(), h(&start))]);
+            let h = |bytes: u64| bytes_to_positions(bytes).map(|p| local_dist[p]).max().unwrap();
+            let mut g = FxHashMap::from_iter([(start, 0)]);
+            let mut f = FxHashMap::from_iter([(start, h(start))]);
             let mut heap = BinaryHeap::from([(Reverse(f[&start]), start)]);
             loop {
                 let (f_curr, curr) = heap.pop().unwrap();
@@ -66,14 +99,14 @@ impl Day for Day10 {
                     continue;
                 }
                 for dir in Pos::DIRS {
-                    let next = curr
-                        .iter()
-                        .map(|&pos| if grid[pos + dir] != b'#' { pos + dir } else { pos })
-                        .collect_vec();
+                    let next = positions_to_bytes(
+                        &mut bytes_to_positions(curr)
+                            .map(|pos| if grid[pos + dir] != b'#' { pos + dir } else { pos }),
+                    );
                     let tentative_g_next = g[&curr] + 1;
                     if tentative_g_next < *g.get(&next).unwrap_or(&usize::MAX) {
-                        g.insert(next.clone(), tentative_g_next);
-                        f.insert(next.clone(), tentative_g_next + h(&next));
+                        g.insert(next, tentative_g_next);
+                        f.insert(next, tentative_g_next + h(next));
                         heap.push((Reverse(f[&next]), next));
                     }
                 }
