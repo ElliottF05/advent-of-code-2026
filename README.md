@@ -3,8 +3,8 @@ My solutions to Advent of Code 2026!
 
 ## To-do
 Order from most important to least important:
-- Optimize day 12 part 1. Right now it takes around 269ms.
 - Optimize day 10 part 2. Right now it takes around 272ms. Use u64 key instead of `Vec<Pos>`. Maybe use buckets instead of heap.
+- Optimize day 12 part 1. Right now it takes around 47ms.
 - Optimize and clean up day 11 part 2.
 - Clean up day 6, extract out functions, remove nalgebra dependency, etc
 - Rework repo to add a setup phase shared between both parts.

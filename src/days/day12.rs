@@ -1,7 +1,4 @@
-use std::{
-    cmp::Reverse,
-    collections::{BinaryHeap, HashMap},
-};
+use std::{cmp::Reverse, collections::BinaryHeap};
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
@@ -70,7 +67,8 @@ impl Day for Day12 {
             // 0,0   0,2
             // 2,0   2,2
 
-            let mut dist = Grid::filled(2 * side_len as usize + 1, 2 * side_len as usize + 1, i64::MAX);
+            let mut dist =
+                Grid::filled(2 * side_len as usize + 1, 2 * side_len as usize + 1, i64::MAX);
             dist[start + (1, 1).into()] = 0;
             let mut heap = BinaryHeap::from([(Reverse(0), start)]);
             while let Some((d, pos)) = heap.pop() {
