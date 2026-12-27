@@ -70,9 +70,8 @@ impl Day for Day12 {
             let mut dist =
                 Grid::filled(2 * side_len as usize + 1, 2 * side_len as usize + 1, i64::MAX);
             dist[start + (1, 1).into()] = 0;
-            let mut heap = BinaryHeap::from([(Reverse(0), start)]);
-            while let Some((d, pos)) = heap.pop() {
-                let d = d.0;
+            let mut stack = vec![(0, start)];
+            while let Some((d, pos)) = stack.pop() {
                 if pos == goal {
                     dp[depth][grid_key][enter_idx][exit_idx] = Some(d);
                     return d;
@@ -99,7 +98,7 @@ impl Day for Day12 {
                         let nxt_d = d.saturating_add(edge_len);
                         if nxt_d < dist[nxt + (1, 1).into()] {
                             dist[nxt + (1, 1).into()] = nxt_d;
-                            heap.push((Reverse(nxt_d), nxt));
+                            stack.push((nxt_d, nxt));
                         }
                     }
                 }
