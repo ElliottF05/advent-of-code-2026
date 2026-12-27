@@ -145,10 +145,12 @@ impl Day for Day10 {
                             .map(|(u, adj)| if let Some(v) = adj[u][dir] { v } else { u }),
                     );
                     let tentative_g_next = g[&curr] + 1;
-                    if tentative_g_next < *g.get(&next).unwrap_or(&usize::MAX) {
-                        g.insert(next, tentative_g_next);
-                        f.insert(next, tentative_g_next + h(next));
-                        heap[f[&next]].push(next);
+                    let g_next = g.entry(next).or_insert(usize::MAX);
+                    if tentative_g_next < *g_next {
+                        *g_next = tentative_g_next;
+                        let f_next = tentative_g_next + h(next);
+                        f.insert(next, f_next);
+                        heap[f_next].push(next);
                     }
                 }
             }
