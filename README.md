@@ -3,8 +3,8 @@ My solutions to Advent of Code 2026!
 
 ## To-do
 Order from most important to least important:
-- Optimize day 12 part 1. Right now it takes around 47ms.
-    - Can we assume there is only 1 path? This means we would need to find any path, not find the shortest path
+- Optimize day 12 part 1. Right now it takes around 20ms.
+    - Clean up find_edge_len logic in general
 - Optimize and clean up day 11 part 2.
 - Optimize day 9 part 2
 - Optimize day 10 part 2. Right now it takes around 33ms. This is already quite optimized so there is less low hanging fruit left?
