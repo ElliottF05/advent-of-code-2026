@@ -3,10 +3,9 @@ My solutions to Advent of Code 2026!
 
 ## To-do
 Order from most important to least important:
-- Optimize day 10 part 2. Right now it takes around 63ms.
-    - Replace grid with graph. This can use node indices which should make the conversion between bytes and positions much faster.
-    - Use vec instead of hashmap (doesn't work fro 2nd input, too many states)
 - Optimize day 12 part 1. Right now it takes around 47ms.
+- Optimize day 10 part 2. Right now it takes around 35ms.
+    - Use vec instead of hashmap (doesn't work fro 2nd input, too many states)
 - Optimize and clean up day 11 part 2.
 - Clean up day 6, extract out functions, remove nalgebra dependency, etc
 - Rework repo to add a setup phase shared between both parts.

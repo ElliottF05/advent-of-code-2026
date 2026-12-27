@@ -1,4 +1,4 @@
-use std::{collections::VecDeque};
+use std::collections::VecDeque;
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
@@ -47,43 +47,78 @@ impl Day for Day10 {
     }
 
     fn solve_part2(&self, input: &[u8]) -> String {
-        fn a_star(grid: &Grid<u8>) -> usize {
-            let num_subgrids = grid.iter().filter(|&&c| c == b'@').count();
-            let subgrid_side_len = grid.num_cols() / num_subgrids;
-            let shift = 64 / num_subgrids as u64;
-            let mut pos_to_idx = Grid::filled(grid.num_rows(), grid.num_cols(), u64::MAX);
-            let mut idx_to_pos =
-                vec![
-                    vec![Pos::new(-1, -1); (grid.num_cols() * grid.num_rows()) / num_subgrids];
-                    num_subgrids
-                ];
-            let mut counts = vec![0; num_subgrids];
-            for (pos, &c) in grid.iter_with_pos() {
+        fn super_grid_to_graphs(super_grid: &Grid<u8>) -> Vec<Vec<[Option<usize>; 4]>> {
+            let num_graphs = super_grid.iter().filter(|&&c| c == b'@').count();
+            let vertices_per_graph = super_grid.iter().filter(|&&c| c != b'#').count() / num_graphs;
+            let cols_per_grid = super_grid.num_cols() / num_graphs;
+            let mut pos_to_vertex =
+                Grid::filled(super_grid.num_rows(), super_grid.num_cols(), None);
+            let mut counts = vec![0; num_graphs];
+            let mut graphs = vec![vec![[None; 4]; vertices_per_graph]; num_graphs];
+            for (pos, &c) in super_grid.iter_with_pos() {
                 if c == b'#' {
                     continue;
                 }
-                let subgrid = pos.col as usize / subgrid_side_len;
-                let idx = counts[subgrid];
-                pos_to_idx[pos] = idx;
-                idx_to_pos[subgrid][idx as usize] = pos;
-                counts[subgrid] += 1;
+                let graph_idx = (pos.col as usize - 1) / cols_per_grid;
+                let u = counts[graph_idx];
+                pos_to_vertex[pos] = Some(counts[graph_idx]);
+                for (i, &dir) in Pos::DIRS.iter().enumerate() {
+                    if super_grid[pos + dir] != b'#'
+                        && let Some(v) = pos_to_vertex[pos + dir]
+                    {
+                        graphs[graph_idx][u][i] = Some(v);
+                        graphs[graph_idx][v][Pos::DIRS.iter().position(|&d| d == -dir).unwrap()] =
+                            Some(u);
+                    }
+                }
+                counts[graph_idx] += 1;
             }
-            let positions_to_bytes = |positions: &mut dyn Iterator<Item = Pos>| {
-                positions.enumerate().fold(0u64, |acc, (subgrid, pos)| {
-                    acc | (pos_to_idx[pos] << (subgrid as u64 * shift))
+            graphs
+        }
+        fn compute_local_dist(adj: &[[Option<usize>; 4]]) -> Vec<usize> {
+            let mut dist = vec![usize::MAX; adj.len()];
+            let mut queue = VecDeque::from([adj.len() - 1]);
+            let mut seen = vec![false; adj.len()];
+            seen[adj.len() - 1] = true;
+            let mut step = 0;
+            while !queue.is_empty() {
+                for _ in 0..queue.len() {
+                    let u = queue.pop_front().unwrap();
+                    dist[u] = step;
+                    for v in adj[u] {
+                        if let Some(v) = v && !seen[v] {
+                            seen[v] = true;
+                            queue.push_back(v);
+                        }
+                    }
+                }
+                step += 1;
+            }
+            dist
+        }
+        fn a_star(graphs: &Vec<Vec<[Option<usize>; 4]>>) -> usize {
+            let shift = 64 / graphs.len();
+            let vertices_to_bytes = |vertices: &mut dyn Iterator<Item = usize>| {
+                vertices.enumerate().fold(0, |bytes, (graph_idx, vertex)| {
+                    bytes | (vertex << (graph_idx * shift)) as u64
                 })
             };
-            let table = &idx_to_pos;
-            let bytes_to_positions = |bytes: u64| {
-                (0..num_subgrids).map(move |subgrid| {
-                    table[subgrid]
-                        [((bytes >> (subgrid as u64 * shift)) & ((1 << shift) - 1)) as usize]
+            let bytes_to_vertices = |bytes| {
+                (0..graphs.len()).map(move |graph_idx| {
+                    (bytes as usize >> (graph_idx * shift)) & ((1 << shift) - 1)
                 })
             };
-            let start = positions_to_bytes(&mut grid.positions().filter(|&pos| grid[pos] == b'@'));
-            let goal = positions_to_bytes(&mut grid.positions().filter(|&pos| grid[pos] == b'S'));
-            let local_dist = compute_local_dist(grid);
-            let h = |bytes: u64| bytes_to_positions(bytes).map(|p| local_dist[p]).max().unwrap();
+            let start = 0;
+            let goal =
+                vertices_to_bytes(&mut std::iter::repeat_n(graphs[0].len() - 1, graphs.len()));
+            let local_dists = graphs.iter().map(|adj| compute_local_dist(adj)).collect_vec();
+            let h = |bytes: u64| {
+                bytes_to_vertices(bytes)
+                    .enumerate()
+                    .map(|(subgrid, v)| local_dists[subgrid][v])
+                    .max()
+                    .unwrap()
+            };
             let mut g = FxHashMap::from_iter([(start, 0)]);
             let mut f = FxHashMap::from_iter([(start, h(start))]);
             let mut heap = vec![vec![]; 1000];
@@ -97,16 +132,17 @@ impl Day for Day10 {
                 }
                 let curr = heap[f_curr].pop().unwrap();
                 if curr == goal {
-                    // dbg!(start.elapsed(), f.len(), heap.capacity());
+                    // dbg!(start.elapsed(), f.len());
                     return g[&curr];
                 }
                 if f[&curr] < f_curr {
                     continue;
                 }
-                for dir in Pos::DIRS {
-                    let next = positions_to_bytes(
-                        &mut bytes_to_positions(curr)
-                            .map(|pos| if grid[pos + dir] != b'#' { pos + dir } else { pos }),
+                for dir in 0..4 {
+                    let next = vertices_to_bytes(
+                        &mut bytes_to_vertices(curr)
+                            .zip(graphs)
+                            .map(|(u, adj)| if let Some(v) = adj[u][dir] { v } else { u }),
                     );
                     let tentative_g_next = g[&curr] + 1;
                     if tentative_g_next < *g.get(&next).unwrap_or(&usize::MAX) {
@@ -117,35 +153,13 @@ impl Day for Day10 {
                 }
             }
         }
-        fn compute_local_dist(grid: &Grid<u8>) -> Grid<usize> {
-            let mut local_dist = Grid::filled(grid.num_rows(), grid.num_cols(), usize::MAX);
-            for start in grid.positions() {
-                if grid[start] != b'S' {
-                    continue;
-                }
-                let mut queue = VecDeque::from([start]);
-                let mut step = 0;
-                while !queue.is_empty() {
-                    for _ in 0..queue.len() {
-                        let curr = queue.pop_front().unwrap();
-                        if grid[curr] == b'#' || local_dist[curr] != usize::MAX {
-                            continue;
-                        }
-                        local_dist[curr] = step;
-                        for dir in Pos::DIRS {
-                            queue.push_back(curr + dir);
-                        }
-                    }
-                    step += 1;
-                }
-            }
-            local_dist
-        }
         input
             .lines()
             .collect_vec()
             .split(|line| line.is_empty())
-            .map(|rows| a_star(&Grid::from_rows(rows).unwrap()))
+            .map(|rows| Grid::from_rows(rows).unwrap())
+            .map(|super_grid| super_grid_to_graphs(&super_grid))
+            .map(|graphs| a_star(&graphs))
             .product::<usize>()
             .to_string()
     }
