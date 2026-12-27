@@ -4,9 +4,11 @@ My solutions to Advent of Code 2026!
 ## To-do
 Order from most important to least important:
 - Optimize day 12 part 1. Right now it takes around 47ms.
-- Optimize day 10 part 2. Right now it takes around 35ms.
-    - Use vec instead of hashmap (doesn't work fro 2nd input, too many states)
 - Optimize and clean up day 11 part 2.
+- Optimize day 9 part 2
+- Optimize day 10 part 2. Right now it takes around 33ms. This is already quite optimized so there is less low hanging fruit left?
+    - Precompute new bit mask for each graph for each direction
+    - Use vec instead of hashmap (doesn't work fro 2nd input, too many states?)
 - Clean up day 6, extract out functions, remove nalgebra dependency, etc
 - Rework repo to add a setup phase shared between both parts.
 - End goal: total runtime under 1s (then under 100ms, 50ms, 25ms, 10ms??)
