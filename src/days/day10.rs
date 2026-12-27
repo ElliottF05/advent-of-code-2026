@@ -1,11 +1,8 @@
-use std::{
-    cmp::Reverse,
-    collections::{BinaryHeap, VecDeque},
-};
-use rustc_hash::FxHashMap;
+use std::{collections::VecDeque};
 
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
+use rustc_hash::FxHashMap;
 
 pub struct Day10;
 
@@ -89,13 +86,21 @@ impl Day for Day10 {
             let h = |bytes: u64| bytes_to_positions(bytes).map(|p| local_dist[p]).max().unwrap();
             let mut g = FxHashMap::from_iter([(start, 0)]);
             let mut f = FxHashMap::from_iter([(start, h(start))]);
-            let mut heap = BinaryHeap::from([(Reverse(f[&start]), start)]);
+            let mut heap = vec![vec![]; 1000];
+            heap[0].push(start);
+            let mut f_curr = 0;
+            let start = std::time::Instant::now();
             loop {
-                let (f_curr, curr) = heap.pop().unwrap();
+                if heap[f_curr].is_empty() {
+                    f_curr += 1;
+                    continue;
+                }
+                let curr = heap[f_curr].pop().unwrap();
                 if curr == goal {
+                    // dbg!(start.elapsed(), f.len(), heap.capacity());
                     return g[&curr];
                 }
-                if f[&curr] < f_curr.0 {
+                if f[&curr] < f_curr {
                     continue;
                 }
                 for dir in Pos::DIRS {
@@ -107,7 +112,7 @@ impl Day for Day10 {
                     if tentative_g_next < *g.get(&next).unwrap_or(&usize::MAX) {
                         g.insert(next, tentative_g_next);
                         f.insert(next, tentative_g_next + h(next));
-                        heap.push((Reverse(f[&next]), next));
+                        heap[f[&next]].push(next);
                     }
                 }
             }
