@@ -1,7 +1,5 @@
 #![allow(clippy::just_underscores_and_digits)]
 
-use std::collections::{HashMap, HashSet};
-
 use aoc_utils::{Day, Grid, SliceHelpers, grid::Pos};
 use itertools::Itertools;
 
@@ -79,6 +77,16 @@ fn parse_input(input: &[u8]) -> Grid<Cell> {
     .unwrap()
 }
 
+trait RemoveByValue<T> {
+    fn remove_val(&mut self, val: &T) -> Option<T>;
+}
+
+impl<T: Eq> RemoveByValue<T> for Vec<T> {
+    fn remove_val(&mut self, val: &T) -> Option<T> {
+        Some(self.swap_remove(self.iter().position(|x| x == val)?))
+    }
+}
+
 pub struct Day9;
 
 impl Day for Day9 {
@@ -114,11 +122,11 @@ impl Day for Day9 {
             .to_string()
     }
 
+    // TODO: get rid of CLONE
     fn solve_part2(&self, input: &[u8]) -> String {
-        // TODO: IDEA: only add the creates-a-smaller-cycle check
         let input_grid = Grid::from_rows(input.lines()).unwrap();
         let mut candidates =
-            Grid::filled(input_grid.num_rows(), input_grid.num_cols(), HashSet::from(Pos::DIRS));
+            Grid::filled(input_grid.num_rows(), input_grid.num_cols(), Pos::DIRS.to_vec());
         for (pos, &c) in input_grid.iter_with_pos() {
             let prohibited_dirs = match c {
                 b'.' => &[],
@@ -132,14 +140,14 @@ impl Day for Day9 {
                 _ => unreachable!(),
             };
             for &dir in prohibited_dirs {
-                candidates[pos].remove(&dir);
+                candidates[pos].remove_val(&dir);
                 if let Some(neighbor) = candidates.get_mut(pos + dir) {
-                    neighbor.remove(&-dir);
+                    neighbor.remove_val(&-dir);
                 }
             }
             for dir in Pos::DIRS {
                 if !candidates.in_bounds(pos + dir) {
-                    candidates[pos].remove(&dir);
+                    candidates[pos].remove_val(&dir);
                 }
             }
         }
@@ -147,53 +155,61 @@ impl Day for Day9 {
             candidates[pos] = candidates[pos].iter().map(|&dir| pos + dir).collect();
         }
         let total = candidates.iter().filter(|nxts| !nxts.is_empty()).count();
-        let mut selected =
-            Grid::filled(candidates.num_rows(), candidates.num_cols(), HashSet::new());
+        let mut selected = Grid::filled(candidates.num_rows(), candidates.num_cols(),  Vec::with_capacity(4));
         let mut pos_to_group = Grid::filled(candidates.num_rows(), candidates.num_cols(), 0);
-        let mut group_to_pos = HashMap::new();
+        let mut group_to_pos = vec![Vec::with_capacity(1 << 20); pos_to_group.num_rows() * pos_to_group.num_cols()];
         for (i, pos) in pos_to_group.positions().enumerate() {
             pos_to_group[pos] = i;
-            group_to_pos.insert(i, vec![pos]);
+            group_to_pos[i].push(pos);
         }
+        let mut nxts = Vec::with_capacity(1 << 20);
+        let mut others = Vec::with_capacity(1 << 20);
         let mut fixed = false;
         while !fixed {
             fixed = true;
             for pos in candidates.positions() {
-                for nxt in candidates[pos].clone() {
+                nxts.clone_from(&candidates[pos]);
+                for &nxt in &nxts {
                     if pos_to_group[pos] == pos_to_group[nxt]
-                        && group_to_pos[&pos_to_group[pos]].len() != total
+                        && group_to_pos[pos_to_group[pos]].len() != total
                     {
                         fixed = false;
-                        candidates[pos].remove(&nxt);
-                        candidates[nxt].remove(&pos);
+                        candidates[pos].remove_val(&nxt);
+                        candidates[nxt].remove_val(&pos);
                     }
                 }
                 if selected[pos].len() != 2 && selected[pos].len() + candidates[pos].len() == 2 {
-                    for nxt in candidates[pos].clone() {
+                    nxts.clone_from(&candidates[pos]);
+                    for &nxt in &nxts {
                         fixed = false;
-                        selected[pos].insert(nxt);
-                        selected[nxt].insert(pos);
-                        candidates[pos].remove(&nxt);
-                        candidates[nxt].remove(&pos);
+                        selected[pos].push(nxt);
+                        selected[nxt].push(pos);
+                        candidates[pos].remove_val(&nxt);
+                        candidates[nxt].remove_val(&pos);
 
                         let curr_group = pos_to_group[pos];
                         let other_group = pos_to_group[nxt];
-                        let others = group_to_pos[&other_group].clone();
-                        for other in &others {
-                            pos_to_group[*other] = curr_group;
+                        if curr_group != other_group {
+                            let [currs, others] =
+                                group_to_pos.get_disjoint_mut([curr_group, other_group]).unwrap();
+                            for &other in others.iter() {
+                                pos_to_group[other] = curr_group;
+                            }
+                            currs.extend_from_slice(others);
+                            others.clear();
                         }
-                        group_to_pos.get_mut(&curr_group).unwrap().extend_from_slice(&others);
-                        group_to_pos.get_mut(&other_group).unwrap().clear();
 
                         if selected[pos].len() == 2 {
-                            for other in candidates[pos].clone() {
-                                candidates[other].remove(&pos);
+                            others.clone_from(&candidates[pos]);
+                            for &other in &others {
+                                candidates[other].remove_val(&pos);
                             }
                             candidates[pos].clear();
                         }
                         if selected[nxt].len() == 2 {
-                            for other in candidates[nxt].clone() {
-                                candidates[other].remove(&nxt);
+                            others.clone_from(&candidates[nxt]);
+                            for &other in &others {
+                                candidates[other].remove_val(&nxt);
                             }
                             candidates[nxt].clear();
                         }
@@ -215,7 +231,8 @@ impl Day for Day9 {
         //     println!("{:?}", row);
         // }
 
-        final_grid.iter_with_pos()
+        final_grid
+            .iter_with_pos()
             .map(|(pos, cell)| match cell {
                 Some(trace) => {
                     (1 + pos.row as u64 + 1000 * pos.col as u64) * trace.base_print_time()
