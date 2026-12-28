@@ -1,3 +1,5 @@
+#![allow(clippy::single_range_in_vec_init)]
+
 use std::ops::RangeInclusive;
 
 use aoc_utils::{Day, SliceHelpers};
@@ -36,28 +38,32 @@ impl Instr {
     // acc_new = if acc > y { x - acc } else { acc }
     // acc_new = x - acc is possible when acc_new < x - y
     // acc_new = acc is possible when acc_new <= y
-    fn inverse_range(self, range: RangeInclusive<i64>) -> Vec<RangeInclusive<i64>> {
+    fn inverse_range(self, range: RangeInclusive<i64>) -> [Option<RangeInclusive<i64>>; 2] {
         let (start, end) = (*range.start(), *range.end());
         let (inv_start, inv_end) = (self.op.inverse(start), self.op.inverse(end));
         if let Some(cond) = self.cond {
             match (self.op, cond) {
-                (Op::Inc(x), Cond::Lt(y)) => {
-                    vec![inv_start..=self.op.inverse((y + x - 1).min(end)), y.max(start)..=end]
-                },
-                (Op::Inc(x), Cond::Gt(y)) => {
-                    vec![start..=y.min(end), self.op.inverse((y + x + 1).max(start))..=inv_end]
-                },
-                (Op::Dec(x), Cond::Lt(y)) => {
-                    vec![inv_end..=self.op.inverse((x - y + 1).max(start)), y.max(start)..=end]
-                },
-                (Op::Dec(x), Cond::Gt(y)) => {
-                    vec![self.op.inverse((x - y - 1).min(end))..=inv_start, start..=y.min(end)]
-                },
+                (Op::Inc(x), Cond::Lt(y)) => [
+                    Some(inv_start..=self.op.inverse((y + x - 1).min(end))),
+                    Some(y.max(start)..=end),
+                ],
+                (Op::Inc(x), Cond::Gt(y)) => [
+                    Some(start..=y.min(end)),
+                    Some(self.op.inverse((y + x + 1).max(start))..=inv_end),
+                ],
+                (Op::Dec(x), Cond::Lt(y)) => [
+                    Some(inv_end..=self.op.inverse((x - y + 1).max(start))),
+                    Some(y.max(start)..=end),
+                ],
+                (Op::Dec(x), Cond::Gt(y)) => [
+                    Some(self.op.inverse((x - y - 1).min(end))..=inv_start),
+                    Some(start..=y.min(end)),
+                ],
             }
         } else {
             match self.op {
-                Op::Inc(_) => vec![inv_start..=inv_end],
-                Op::Dec(_) => vec![inv_end..=inv_start],
+                Op::Inc(_) => [Some(inv_start..=inv_end), None],
+                Op::Dec(_) => [Some(inv_end..=inv_start), None],
             }
         }
     }
@@ -139,10 +145,11 @@ impl Day for Day11 {
                 let mut ranges = ranges
                     .into_iter()
                     .flat_map(|range| instr.inverse_range(range))
+                    .flatten()
                     .filter(|range| !range.is_empty())
                     .collect_vec();
                 // dbg!(&ranges);
-                ranges.sort_by_key(|range| *range.start());
+                ranges.sort_unstable_by_key(|range| *range.start());
                 let mut out: Vec<RangeInclusive<i64>> = vec![];
                 for range in ranges {
                     if let Some(prev) = out.last_mut() {
